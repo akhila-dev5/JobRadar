@@ -9,7 +9,7 @@ Code: `backend/app/matching/keyword_matcher.py`. Tests: `tests/unit/test_keyword
 
 ```python
 matched = [kw for kw in enabled_keywords if found_in(title, description)]
-qualified = len(matched) > 0        # OR, never "all of them"
+qualified = len(matched) > 0  # OR, never "all of them"
 ```
 
 | Keywords | Job text | Result |

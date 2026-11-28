@@ -302,6 +302,7 @@ class JobOut(BaseModel):
     first_seen_at: datetime
     application_url: str
     source: str
+    origin: str = "board"
     is_active: bool
     score: float
     above_threshold: bool
@@ -377,3 +378,61 @@ class SearchOut(ORMModel):
     new_jobs: int
     qualified_jobs: int
     errors: list[str]
+
+
+# ------------------------------------------------------------- pasted jobs and job-alert mailbox
+class ManualJobIn(BaseModel):
+    """A posting copied from Naukri, LinkedIn, Foundit or anywhere else."""
+
+    url: str = Field(min_length=8, max_length=1000)
+    title: str = Field(min_length=1, max_length=300)
+    company: str = Field(min_length=1, max_length=200)
+    location: str | None = Field(default=None, max_length=300)
+    description: str = Field(default="", max_length=60_000)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        from backend.app.core.urls import safe_http_url
+
+        clean = safe_http_url(v)
+        if clean is None:
+            raise ValueError(
+                "must be a full http(s) link, for example https://www.naukri.com/job-listings-..."
+            )
+        return clean
+
+    @field_validator("title", "company")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("must not be blank")
+        return v
+
+    @field_validator("location")
+    @classmethod
+    def _loc(cls, v: str | None) -> str | None:
+        return " ".join(v.split()) or None if v else None
+
+
+class MailboxStatus(BaseModel):
+    configured: bool
+    address_hint: str | None = None
+    folder: str
+    senders: list[str]
+    lookback_days: int
+
+
+class MailboxSenderCount(BaseModel):
+    sender: str
+    emails: int
+    job_links: int
+
+
+class MailboxTestOut(BaseModel):
+    ok: bool
+    message: str
+    emails_scanned: int = 0
+    job_links: int = 0
+    per_sender: list[MailboxSenderCount] = Field(default_factory=list)

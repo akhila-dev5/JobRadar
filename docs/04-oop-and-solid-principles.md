@@ -30,6 +30,7 @@ Open for extension, closed for modification. Adding a platform:
 @register_collector
 class WorkableCollector(JobCollector):
     platform = "workable"
+
     def fetch_jobs(self, company): ...
 ```
 `SearchService` is untouched, because it only asks the registry for "the collector for this platform".

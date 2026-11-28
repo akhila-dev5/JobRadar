@@ -4,7 +4,9 @@
     for each enabled company:
         fetch jobs  ->  keyword qualification (OR)  ->  store qualifying jobs
         ->  AI scoring  ->  expire vanished jobs
-    after all companies:  email about NEW qualifying jobs (optional)
+    then, if a job-alert mailbox is configured and all companies are searched:
+        read Naukri / LinkedIn / Foundit alert emails -> keyword qualification (OR) -> store -> score
+    after all sources:  email about NEW qualifying jobs (optional)
 
 Keyword qualification happens BEFORE and independently of AI scoring. A qualified
 job is always stored, whatever its score; the AI threshold only affects ranking,
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from backend.app.collectors import CollectorError, CompanyTarget, HttpFetcher, get_collector
+from backend.app.collectors import CollectorError, CompanyTarget, HttpFetcher, NormalizedJob, get_collector
 from backend.app.core.config import Settings
 from backend.app.database.base import utcnow
 from backend.app.matching.embeddings import Embedder
@@ -33,6 +35,7 @@ from backend.app.repositories.config_repos import (
 from backend.app.repositories.job_repos import HistoryRepository, JobRepository, ResumeRepository
 from backend.app.services.board_discovery import BoardDiscovery
 from backend.app.services.discovery_runner import discover_company
+from backend.app.services.email_alerts import PORTALS, MailboxError, MailboxReader
 from backend.app.services.matching_service import MatchingService
 from backend.app.services.notification_service import EmailNotifier, NotificationError
 
@@ -44,6 +47,7 @@ class SearchDeps:
     http: HttpFetcher
     embedder_factory: Callable[[], Embedder]  # only called if there is something to score
     notifier: EmailNotifier
+    mailbox: MailboxReader | None = None  # job-alert emails; None = not configured
 
 
 class SearchService:
@@ -100,7 +104,9 @@ class SearchService:
             errors.append("No enabled search keywords. Add at least one keyword in Settings > Keywords.")
             history.status = "failed"
             return
-        if not companies:
+        mailbox = self.deps.mailbox if (self.deps.mailbox and self.deps.mailbox.configured) else None
+        scan_mail = mailbox is not None and not company_ids  # "selected companies only" skips email
+        if not companies and not scan_mail:
             errors.append("No enabled target companies to search.")
             history.status = "failed"
             return
@@ -108,10 +114,16 @@ class SearchService:
         matcher = KeywordMatcher(rules)
         prefs = self.prefs.get()
         resume = self.resumes.active()
-        history.companies_searched = len(companies)
+        total_sources = len(companies) + (1 if scan_mail else 0)
+        history.companies_searched = total_sources
         history.companies_done = 0
         self.db.commit()  # lets the dashboard show "running" with the total right away
-        logger.info("Search %s started: %d companies", history.id, len(companies))
+        logger.info(
+            "Search %s started: %d companies%s",
+            history.id,
+            len(companies),
+            " + job-alert mailbox" if scan_mail else "",
+        )
 
         discovery = BoardDiscovery(self.deps.http)
         fetched_total = qualified_total = ok_companies = 0
@@ -189,6 +201,16 @@ class SearchService:
             )
             self.db.commit()  # progress survives a crash in a later company
 
+        ok_sources = ok_companies
+        if scan_mail:
+            assert mailbox is not None
+            mail_fetched, mail_qualified, mail_ok = self._scan_mailbox(
+                history, mailbox, matcher, prefs, resume, errors, new_jobs
+            )
+            fetched_total += mail_fetched
+            qualified_total += mail_qualified
+            ok_sources += 1 if mail_ok else 0
+
         history.current_company = None
         history.jobs_fetched = fetched_total
         history.qualified_jobs = qualified_total
@@ -196,9 +218,72 @@ class SearchService:
         self._notify(new_jobs, errors)  # before status, so email problems are reflected in it
         history.status = (
             "success"
-            if not errors and ok_companies == len(companies)
-            else ("partial" if ok_companies else "failed")
+            if not errors and ok_sources == total_sources
+            else ("partial" if ok_sources else "failed")
         )
+
+    def _scan_mailbox(
+        self,
+        history: SearchHistory,
+        mailbox: MailboxReader,
+        matcher: KeywordMatcher,
+        prefs,
+        resume,
+        errors: list[str],
+        new_jobs: list[Job],
+    ) -> tuple[int, int, bool]:
+        """Returns (links found, jobs matching keywords, scan succeeded)."""
+        history.current_company = "Job-alert emails (mailbox)"
+        self.db.commit()
+        logger.info("Search %s: reading job-alert emails", history.id)
+        try:
+            scan = mailbox.scan()
+        except MailboxError as exc:
+            errors.append(f"Job-alert mailbox: {exc}")
+            history.companies_done += 1
+            self.db.commit()
+            return 0, 0, False
+
+        labels = {p.name: p.label for p in PORTALS}
+        seen_at = utcnow()
+        to_score: list[tuple[Job, MatchResult]] = []
+        for alert in scan.jobs:
+            nj = NormalizedJob(
+                source=f"{alert.portal}_email",
+                external_id=alert.external_id,
+                company_name=alert.company or f"via {labels.get(alert.portal, alert.portal)} alert",
+                title=alert.title,
+                description=alert.snippet,
+                application_url=alert.url,
+                location=alert.location,
+                published_at=alert.received_at,
+            )
+            # Alert emails carry only a title and a short snippet, so keywords are checked on those.
+            result = matcher.match(nj.title, nj.description)
+            if not result.qualified:
+                existing = self.jobs.find(nj.source, nj.external_id)
+                if existing is not None:
+                    self.jobs.set_not_qualified(existing)
+                continue
+            job, is_new, _changed = self.jobs.upsert(nj, None, seen_at, origin="email")
+            to_score.append((job, result))
+            if is_new:
+                new_jobs.append(job)
+        if to_score:
+            matching = self._matching()
+            matching.score_and_store(to_score, matching.build_context(resume, prefs))
+        history.companies_done += 1
+        history.jobs_fetched += len(scan.jobs)
+        history.qualified_jobs += len(to_score)
+        logger.info(
+            "Search %s: mailbox done, %d alert emails, %d job links, %d matched keywords",
+            history.id,
+            scan.emails_scanned,
+            len(scan.jobs),
+            len(to_score),
+        )
+        self.db.commit()
+        return len(scan.jobs), len(to_score), True
 
     def _notify(self, new_jobs: list[Job], errors: list[str]) -> None:
         prefs = self.prefs.get()

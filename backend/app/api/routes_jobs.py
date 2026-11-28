@@ -37,6 +37,10 @@ from backend.app.schemas.api import (
     DashboardStats,
     JobDetail,
     JobPage,
+    MailboxSenderCount,
+    MailboxStatus,
+    MailboxTestOut,
+    ManualJobIn,
     ResumeOut,
     ResumeProfileUpdate,
     SearchOut,
@@ -46,6 +50,8 @@ from backend.app.schemas.api import (
     TrackingIn,
     TrackingOut,
 )
+from backend.app.services.email_alerts import MailboxError, MailboxReader
+from backend.app.services.manual_job import add_manual_job
 from backend.app.services.resume_service import ResumeService
 from backend.app.services.search_runner import execute_search, start_search
 
@@ -53,6 +59,7 @@ resume = APIRouter(prefix="/resume", tags=["resume"])
 jobs = APIRouter(prefix="/jobs", tags=["jobs"])
 tracker = APIRouter(prefix="/tracker", tags=["tracker"])
 search = APIRouter(prefix="/search", tags=["search"])
+alerts = APIRouter(prefix="/alerts", tags=["job alerts"])
 system = APIRouter(tags=["system"])
 
 
@@ -155,6 +162,16 @@ def list_jobs(
     return JobPage(total=total, items=[job_to_out(j, saved, tracked) for j in items])
 
 
+@jobs.post("/manual", response_model=JobDetail)
+def add_job_by_hand(
+    body: ManualJobIn, response: Response, db: Session = DbSession, factory=Depends(get_deps_factory)
+):
+    """Add a posting copied from Naukri, LinkedIn, Foundit... It is scored like any other job."""
+    job, created = add_manual_job(db, get_settings(), factory().embedder_factory, body)
+    response.status_code = 201 if created else 200
+    return job_to_detail(job, db, "")
+
+
 @jobs.get("/stats", response_model=DashboardStats)
 def dashboard_stats(db: Session = DbSession):
     prefs = PreferenceRepository(db).get()
@@ -255,6 +272,53 @@ def search_history(limit: int = Query(20, ge=1, le=100), db: Session = DbSession
 @search.get("/{history_id}", response_model=SearchOut)
 def search_status(history_id: int, db: Session = DbSession):
     return HistoryRepository(db).get(history_id)
+
+
+# ------------------------------------------------------------------ job-alert mailbox
+def _address_hint(address: str) -> str | None:
+    if "@" not in address:
+        return None
+    local, domain = address.rsplit("@", 1)
+    return f"{local[:1]}***@{domain}"
+
+
+@alerts.get("/status", response_model=MailboxStatus)
+def mailbox_status():
+    s = get_settings()
+    return MailboxStatus(
+        configured=s.mail_configured,
+        address_hint=_address_hint(s.mail_address) if s.mail_configured else None,
+        folder=s.mail_folder,
+        senders=s.mail_sender_domains,
+        lookback_days=s.mail_lookback_days,
+    )
+
+
+@alerts.post("/test", response_model=MailboxTestOut)
+def mailbox_test(factory=Depends(get_deps_factory)):
+    """Connect read-only and count recent alert emails and job links. Stores nothing."""
+    s = get_settings()
+    if not s.mail_configured:
+        return MailboxTestOut(
+            ok=False, message="Not configured. Set MAIL_ADDRESS and MAIL_APP_PASSWORD in .env and restart."
+        )
+    reader: MailboxReader = factory().mailbox or MailboxReader(s)
+    try:
+        scan = reader.scan()
+    except MailboxError as exc:
+        return MailboxTestOut(ok=False, message=str(exc))
+    per = [
+        MailboxSenderCount(sender=d, emails=v[0], job_links=v[1]) for d, v in sorted(scan.per_sender.items())
+    ]
+    note = (
+        f"Connected. Found {scan.emails_scanned} alert emails with {len(scan.jobs)} job links "
+        f"in the last {s.mail_lookback_days} days."
+    )
+    if scan.emails_scanned == 0:
+        note += " No alert emails yet: create job alerts on the portals and send them to this inbox."
+    return MailboxTestOut(
+        ok=True, message=note, emails_scanned=scan.emails_scanned, job_links=len(scan.jobs), per_sender=per
+    )
 
 
 # ------------------------------------------------------------------ system

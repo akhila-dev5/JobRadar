@@ -208,3 +208,110 @@ def make_blank_pdf() -> bytes:
 
 def json_bytes(obj) -> bytes:
     return json.dumps(obj).encode()
+
+
+# ---------------------------------------------------------------- fake mailbox
+# The alert-email layouts below are SYNTHETIC: they follow the link patterns the parser
+# assumes, not real Naukri/LinkedIn/Foundit emails (which were not available when written).
+
+
+def make_email(
+    sender: str, html: str | None = None, text: str | None = None, date: str | None = None
+) -> bytes:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = "me@example.com"
+    msg["Subject"] = "Job alert"
+    msg["Date"] = date or "Wed, 25 Nov 2026 08:00:00 +0000"
+    msg.set_content(text or "Your job alert")
+    if html is not None:
+        msg.add_alternative(html, subtype="html")
+    return msg.as_bytes()
+
+
+LINKEDIN_HTML = """
+<html><body><table>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/view/3912345678?trackingId=abc&amp;refId=x">Python Backend Engineer</a></td></tr>
+<tr><td>Acme Corp · Bengaluru, India</td></tr>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/view/3912345678?trackingId=zzz">View job</a></td></tr>
+<tr><td><a href="https://www.linkedin.com/jobs/view/senior-data-analyst-at-globex-3999999999?x=1">Senior Data Analyst</a></td></tr>
+<tr><td>Globex · Hyderabad</td></tr>
+<tr><td><a href="https://www.linkedin.com/help/unsubscribe">Unsubscribe</a></td></tr>
+</table></body></html>
+"""
+
+NAUKRI_HTML = """
+<html><body>
+<div>Java Developer</div>
+<div>Initech Pvt Ltd</div>
+<div>Pune</div>
+<a href="https://www.naukri.com/job-listings-java-developer-initech-pune-2-to-5-years-251125001234?src=email">Apply now</a>
+<div>Python Developer</div>
+<div>Umbrella · Chennai</div>
+<a href="https://www.naukri.com/job-listings-python-developer-umbrella-chennai-1-to-3-years-251125005678">Apply now</a>
+<a href="https://www.naukri.com/mnjuser/profile">Update profile</a>
+</body></html>
+"""
+
+FOUNDIT_HTML = """
+<html><body>
+<a href="https://www.foundit.in/job/react-developer-hooli-bengaluru-bangalore-12345678">React Developer</a>
+<div>Hooli • Bengaluru</div>
+</body></html>
+"""
+
+PLAIN_TEXT = """Your daily alert
+Python Engineer at Pied Piper
+https://www.naukri.com/job-listings-python-engineer-pied-piper-delhi-0-to-2-years-260101009999?src=x
+Not a job: https://www.naukri.com/mnjuser/profile
+"""
+
+
+class FakeImap:
+    """Callable used as imap_factory; also behaves like the IMAP connection it returns."""
+
+    def __init__(self) -> None:
+        self.messages: list[bytes] = []
+        self.login_fails = False
+        self.connect_fails = False
+        self.calls: list[tuple] = []
+        self._order: list[bytes] = []
+
+    def __call__(self, host, port, timeout=None):
+        self.calls.append(("connect", host, port))
+        if self.connect_fails:
+            raise TimeoutError("timed out")
+        return self
+
+    def login(self, user, password):
+        import imaplib
+
+        self.calls.append(("login", user))
+        if self.login_fails:
+            raise imaplib.IMAP4.error(f"[AUTHENTICATIONFAILED] bad password {password}")
+        return "OK", [b"ok"]
+
+    def select(self, folder, readonly=False):
+        self.calls.append(("select", folder, readonly))
+        return "OK", [b"1"]
+
+    def search(self, charset, criteria):
+        self.calls.append(("search", criteria))
+        domain = criteria.split('FROM "')[1].split('"')[0]
+        # like a real server: substring match against the header block
+        nums = [
+            str(i + 1).encode()
+            for i, m in enumerate(self.messages)
+            if domain.encode() in m.split(b"\n\n", 1)[0].lower()
+        ]
+        return "OK", [b" ".join(nums)]
+
+    def fetch(self, num, parts):
+        self.calls.append(("fetch", num, parts))
+        return "OK", [(b"1 (BODY[] {n})", self.messages[int(num) - 1]), b")"]
+
+    def logout(self):
+        self.calls.append(("logout",))
+        return "BYE", [b"bye"]

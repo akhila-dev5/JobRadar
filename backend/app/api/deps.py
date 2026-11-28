@@ -46,6 +46,7 @@ def job_to_out(job: Job, saved_ids: set[int], tracking: dict) -> JobOut:
         first_seen_at=job.first_seen_at,
         application_url=job.application_url,
         source=job.source,
+        origin=job.origin,
         is_active=job.is_active,
         score=m.score if m else 0.0,
         above_threshold=m.above_threshold if m else False,

@@ -23,7 +23,8 @@ Resources are nouns in URLs; HTTP methods are the verbs; status codes report the
 | Keywords | `GET/POST /keywords`, `PATCH/DELETE /keywords/{id}`, `POST /keywords/test` |
 | Preferences | `GET/PUT /preferences` |
 | Resume | `POST /resume` (multipart), `GET /resume`, `GET /resume/active`, `POST /resume/{id}/activate`, `PATCH /resume/{id}`, `POST /resume/{id}/skills`, `DELETE /resume/{id}/skills/{name}`, `DELETE /resume/{id}` |
-| Jobs | `GET /jobs` (filters), `GET /jobs/stats`, `GET /jobs/{id}`, `POST/DELETE /jobs/{id}/save` |
+| Jobs | `GET /jobs` (filters), `GET /jobs/stats`, `GET /jobs/{id}`, `POST/DELETE /jobs/{id}/save`, `POST /jobs/manual` (add a pasted job; 201 new, 200 existing) |
+| Job alerts | `GET /alerts/status` (configured? masked address, folder, senders), `POST /alerts/test` (read-only connection test with per-sender counts; stores nothing) |
 | Tracker | `GET /tracker`, `PUT/DELETE /tracker/{job_id}` |
 | Search | `POST /search` (202), `GET /search/{id}`, `GET /search/history` |
 | System | `GET /health` |

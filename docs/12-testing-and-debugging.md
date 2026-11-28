@@ -1,6 +1,6 @@
 # 12 - Testing and Debugging
 
-Run: `pytest` (146 tests, a few seconds) and `ruff check .`
+Run: `pytest` (193 tests, a few seconds) and `ruff check .`
 
 ## Why tests exist here
 
@@ -46,6 +46,7 @@ Supabase, a job board or your mailbox.
   from the build environment.
 - The real MiniLM model was not downloaded in the build environment; the hashing embedder
   is what the tests exercise (see doc 07 for a 5-line verification).
+- The Gmail reader was tested against a fake IMAP server and **synthetic** alert emails written to match the link patterns the parser assumes. It has never touched real Gmail or real Naukri/LinkedIn/Foundit emails, so real layouts may need parser fixes. Use `scripts/check_mailbox.py` to see what it finds in your own inbox.
 - The Streamlit pages were rendered with Streamlit's `AppTest` against a running API and
   produced no exceptions, but they have not been looked at in a real browser.
 

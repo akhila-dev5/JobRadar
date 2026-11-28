@@ -17,6 +17,7 @@ what you have already seen (so you only look at new jobs).
 ## Features
 
 - **Add companies by name only**: the app finds each company's job board (Greenhouse, Lever or Ashby), checks it is the right company, and links straight to the real postings. Also: edit / enable / disable / delete, CSV and JSON import and export, paste a careers link if you have one
+- **Job-alert emails**: Naukri / LinkedIn / Foundit alerts delivered to your Gmail are read (read-only) and scored. **Add a job** by pasting a link/title/company/description from any portal
 - **Live search activity** panel: see whether a search is running, which company it is on, and how many jobs it has found
 - **Keyword management** with aliases. **OR logic**: one matching keyword qualifies a job
 - Resume upload (PDF/DOCX), skill extraction, manual correction, multiple versions
@@ -35,7 +36,9 @@ what you have already seen (so you only look at new jobs).
 | Greenhouse job boards | supported |
 | Lever postings | supported (US and EU) |
 | Ashby job boards | supported |
-| LinkedIn, Naukri, Foundit, Indeed | **not supported.** They have no public job-search API for this use, and scraping them breaks their terms of service and gets accounts blocked. |
+| Naukri / LinkedIn / Foundit alert emails in your Gmail | supported, best-effort (title + snippet only; layouts untested on real emails) |
+| Pasted jobs (any site) | supported |
+| LinkedIn, Naukri, Foundit, Indeed websites | **not scraped.** They have no public job-search API for this use, and scraping them breaks their terms of service and gets accounts blocked. |
 
 Any company that hosts its careers on Greenhouse, Lever or Ashby works, whichever country
 it hires in. Adding a new source later means one new collector class

@@ -289,9 +289,58 @@ def tab_resume() -> None:
     st.caption("Deleting a resume removes its extracted data from the database and its local copy.")
 
 
+def tab_alerts() -> None:
+    """Read Naukri / LinkedIn / Foundit job-alert emails from your own mailbox (read-only)."""
+    api = client()
+    st.subheader("Job-alert emails")
+    st.markdown(
+        "Naukri, LinkedIn and Foundit do not offer a public job feed, and scraping them is not allowed. "
+        "What you *can* do: create job alerts on those sites, delivered to your Gmail. "
+        "JobRadar then reads those emails **read-only** (it never deletes, moves or marks anything), "
+        "pulls out the job links and scores them. Alert emails only contain a title and a short snippet, "
+        "so scores for these jobs are rough."
+    )
+    status = guard(api.get, "/alerts/status")
+    if status is None:
+        return
+    if not status["configured"]:
+        st.warning("Not set up yet. Add the two lines below to your local `.env`, then restart the backend.")
+        st.code(
+            "MAIL_ADDRESS=your.address@gmail.com\nMAIL_APP_PASSWORD=your-16-letter-app-password",
+            language="bash",
+        )
+        st.markdown(
+            "1. Turn on 2-Step Verification in your Google account.  \n"
+            "2. Create an **app password** (Google Account → Security → App passwords).  \n"
+            "3. Gmail → Settings → Forwarding and POP/IMAP → make sure IMAP is enabled.  \n"
+            "4. Paste the values into `.env` (never into chat, never into GitHub)."
+        )
+        return
+    st.success(
+        f"Mailbox configured: `{status['address_hint']}` · folder `{status['folder']}` · "
+        f"last {status['lookback_days']} days · senders: {', '.join(status['senders'])}"
+    )
+    st.caption("Every search from the Dashboard (all companies) also scans this mailbox.")
+    if st.button("Test mailbox connection"):
+        with st.spinner("Connecting to the mailbox (read-only)…"):
+            out = guard(api.post, "/alerts/test")
+        if out:
+            (st.success if out["ok"] else st.error)(out["message"])
+            if out["per_sender"]:
+                st.table(
+                    [
+                        {"Sender": r["sender"], "Emails": r["emails"], "Job links found": r["job_links"]}
+                        for r in out["per_sender"]
+                    ]
+                )
+                st.caption("Test only: nothing was saved. A search stores the jobs.")
+
+
 def page_settings() -> None:
     st.title("Settings")
-    t1, t2, t3, t4 = st.tabs(["🏢 Companies", "🔑 Keywords", "🎯 Preferences", "📄 Resume"])
+    t1, t2, t3, t4, t5 = st.tabs(
+        ["🏢 Companies", "🔑 Keywords", "🎯 Preferences", "📄 Resume", "📧 Job alerts (Gmail)"]
+    )
     with t1:
         tab_companies()
     with t2:
@@ -300,3 +349,5 @@ def page_settings() -> None:
         tab_preferences()
     with t4:
         tab_resume()
+    with t5:
+        tab_alerts()
