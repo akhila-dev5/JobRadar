@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 import streamlit as st
@@ -13,6 +14,22 @@ STATUS_LABELS = {
     "interviewing": "Interviewing",
     "rejected": "Rejected",
     "offer_received": "Offer received",
+}
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+!<>|~])")
+
+
+def md_escape(text: str | None) -> str:
+    """Titles and company names come from outside (job boards, emails, pasted text).
+    Escape Markdown so they cannot create links, images or formatting."""
+    return _MD_SPECIAL.sub(r"\\\1", text or "")
+
+
+ORIGIN_NOTES = {
+    "email": "📧 From a job-alert email: only the title and a short snippet are available, "
+    "so the score is rough. Open the link for the full posting.",
+    "manual": "✏️ Added by you.",
 }
 
 
@@ -60,11 +77,13 @@ def render_job_card(job: dict, key_prefix: str, show_actions: bool = True) -> No
         left, right = st.columns([5, 1])
         with left:
             st.markdown(
-                f"**[{job['title']}]({job['application_url']})**  \n"
-                f"{job['company_name']} · {job.get('location') or 'Location n/a'}"
+                f"**[{md_escape(job['title'])}]({job['application_url']})**  \n"
+                f"{md_escape(job['company_name'])} · {md_escape(job.get('location')) or 'Location n/a'}"
             )
+            if job.get("origin") in ORIGIN_NOTES:
+                st.caption(ORIGIN_NOTES[job["origin"]])
             st.caption(
-                f"{job['source'].title()} · published {fmt_date(job.get('published_at') or job['first_seen_at'])}"
+                f"{job['source'].replace('_', ' ').title()} · published {fmt_date(job.get('published_at') or job['first_seen_at'])}"
                 + ("" if job["is_active"] else " · ⚠️ no longer listed")
             )
         with right:

@@ -54,6 +54,24 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_use_tls: bool = True
 
+    # Job-alert mailbox (read-only IMAP). Use a Gmail APP PASSWORD, never the normal password.
+    mail_imap_host: str = "imap.gmail.com"
+    mail_imap_port: int = 993
+    mail_address: str = ""
+    mail_app_password: str = ""
+    mail_folder: str = "INBOX"
+    mail_alert_senders: str = "naukri.com,linkedin.com,foundit.in"
+    mail_lookback_days: int = Field(default=7, ge=1, le=60)
+    mail_max_messages: int = Field(default=100, ge=1, le=500)
+
+    @property
+    def mail_configured(self) -> bool:
+        return bool(self.mail_address and self.mail_app_password)
+
+    @property
+    def mail_sender_domains(self) -> list[str]:
+        return [d.strip().lower().lstrip("@") for d in self.mail_alert_senders.split(",") if d.strip()]
+
     @property
     def is_test(self) -> bool:
         return self.app_env == "test"

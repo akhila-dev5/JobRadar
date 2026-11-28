@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 
 import streamlit as st
 
-from frontend.views.common import STATUS_LABELS, client, fmt_dt, guard, render_job_card
+from frontend.views.common import STATUS_LABELS, client, fmt_dt, guard, md_escape, render_job_card
 
-SOURCES = ["", "greenhouse", "lever", "ashby"]
+SOURCES = ["", "greenhouse", "lever", "ashby", "naukri_email", "linkedin_email", "foundit_email", "manual"]
 
 
 STALE_AFTER_MINUTES = 30
@@ -173,6 +173,40 @@ def page_dashboard() -> None:
             )
 
 
+def _add_job_form(api) -> None:
+    """Paste a job you found on Naukri, LinkedIn, Foundit or anywhere else."""
+    with st.expander("➕ Add a job from Naukri / LinkedIn / Foundit (paste it)"):
+        st.caption(
+            "Open the job on the portal, then copy its link, title, company and (ideally) the "
+            "description text. JobRadar scores it against your resume and lets you save and track it. "
+            "Nothing is fetched from the portal."
+        )
+        with st.form("add_job_form", clear_on_submit=True):
+            url = st.text_input("Job link (https://…)")
+            c1, c2, c3 = st.columns(3)
+            title = c1.text_input("Job title")
+            company = c2.text_input("Company")
+            location = c3.text_input("Location (optional)")
+            description = st.text_area("Job description (paste the text for a better score)", height=160)
+            if st.form_submit_button("Add job"):
+                if not (url.strip() and title.strip() and company.strip()):
+                    st.error("Link, title and company are required.")
+                else:
+                    out = guard(
+                        api.post,
+                        "/jobs/manual",
+                        json={
+                            "url": url.strip(),
+                            "title": title.strip(),
+                            "company": company.strip(),
+                            "location": location.strip() or None,
+                            "description": description,
+                        },
+                    )
+                    if out:
+                        st.success(f"Added “{md_escape(out['title'])}” with match score {out['score']:.0f}%.")
+
+
 def page_jobs() -> None:
     api = client()
     st.title("Job Results")
@@ -189,6 +223,7 @@ def page_jobs() -> None:
         since = r2[2].selectbox("Published", ["Any time", "Last 24 hours", "Last 7 days", "Last 30 days"])
         sort = r2[3].selectbox("Sort by", ["Match score", "Newest"])
         show_all = st.checkbox("Include jobs below my AI threshold", value=False)
+    _add_job_form(api)
     days = {"Last 24 hours": 1, "Last 7 days": 7, "Last 30 days": 30}.get(since)
     page_size = 25
     page = st.session_state.get("jobs_page", 0)

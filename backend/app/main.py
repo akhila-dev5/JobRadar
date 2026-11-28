@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
         routes_jobs.jobs,
         routes_jobs.tracker,
         routes_jobs.search,
+        routes_jobs.alerts,
         routes_jobs.system,
     ):
         app.include_router(router)

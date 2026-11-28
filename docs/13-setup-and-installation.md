@@ -117,6 +117,26 @@ only looks up their job boards; it does not search for jobs.
 - **Built-in scheduler**: set `SCHEDULER_ENABLED=true` in `.env` (runs while the API is running)
 - **Email**: set `SMTP_*` in `.env` using an app password; enable it in Settings > Preferences
 
+### Job-alert emails (Gmail, optional)
+
+Lets JobRadar read Naukri / LinkedIn / Foundit alert emails (read-only).
+
+1. In the portals, create job alerts (role + location) delivered to your Gmail address.
+2. Google Account > Security: turn on **2-Step Verification**, then create an **App password**.
+3. Gmail > Settings > Forwarding and POP/IMAP: make sure **IMAP is enabled**.
+4. In your local `.env` add (never commit it, never paste the password in chat):
+   ```
+   MAIL_ADDRESS=your.address@gmail.com
+   MAIL_APP_PASSWORD=the-16-letter-app-password
+   ```
+5. Restart the backend, then check: `python scripts/check_mailbox.py` (prints counts only), or
+   Settings > Job alerts (Gmail) > *Test mailbox connection*.
+6. Run a search from the Dashboard (all companies). Email jobs appear with source
+   `naukri_email`, `linkedin_email` or `foundit_email`.
+
+After pulling this version run `pip install -r requirements.txt` and `alembic upgrade head`
+(migration 0003).
+
 ## 9. Run the tests
 
 ```bash

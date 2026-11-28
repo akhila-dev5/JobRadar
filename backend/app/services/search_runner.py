@@ -10,6 +10,7 @@ from backend.app.core.config import get_settings
 from backend.app.database.session import session_scope
 from backend.app.matching.embeddings import get_embedder
 from backend.app.repositories.job_repos import HistoryRepository
+from backend.app.services.email_alerts import MailboxReader
 from backend.app.services.notification_service import EmailNotifier
 from backend.app.services.search_service import SearchDeps, SearchService
 
@@ -27,6 +28,7 @@ def default_deps_factory() -> SearchDeps:
         ),
         embedder_factory=get_embedder,
         notifier=EmailNotifier(s),
+        mailbox=MailboxReader(s) if s.mail_configured else None,
     )
 
 

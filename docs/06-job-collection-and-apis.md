@@ -27,6 +27,24 @@ terms and risks account bans. The project deliberately avoids them. If you want 
 future, look for official partner programmes or feeds, or add other public ATS platforms
 (for example Workable, SmartRecruiters or Recruitee) as new collectors.
 
+### What you can do instead: alert emails and pasted jobs
+
+1. **Job-alert emails (read-only).** Create job alerts on Naukri, LinkedIn and Foundit and have
+   them delivered to your Gmail. JobRadar reads those emails over IMAP (`services/email_alerts.py`):
+   it selects the folder read-only, fetches with `BODY.PEEK[]` (so nothing is marked as read),
+   accepts only senders whose domain is in `MAIL_ALERT_SENDERS` (a spoofed
+   `naukri.com.evil.io` is rejected), pulls out job links, and turns each one into a job with
+   `origin = "email"`. Links are canonicalised (tracking parameters removed) so the same job in
+   two emails is stored once. Every full "search all companies" run also scans the mailbox;
+   "search selected companies" does not.
+   Limits: an alert email contains only a title, sometimes company/location, and a snippet, so the
+   match score is rough; the link patterns and layouts the parser expects are assumptions that were
+   only tested on synthetic emails, so real emails may need parser tweaks.
+2. **Add a job by hand.** On the Job Results page, paste a job's link, title, company and ideally
+   its description. It is stored with `origin = "manual"`, scored against your resume, and always
+   kept (you chose it, so the keyword rule does not filter it). Pasting the same link again updates
+   it instead of duplicating it. Nothing is fetched from the portal.
+
 ## Automatic board discovery (add a company by name only)
 
 You type "Stripe"; the app has to find where Stripe's jobs live. Code:

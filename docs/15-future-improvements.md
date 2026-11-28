@@ -8,6 +8,8 @@ Ordered roughly by value for a job seeker. None are needed for the current accep
    Teamtailor, BambooHR. Each is one class plus a registry entry (doc 06).
 2. **Official feeds or partner APIs** for large job portals, if an official programme exists
    for your use. Scraping LinkedIn, Naukri, Foundit or Indeed is intentionally excluded.
+   Also: verify and tune the alert-email parsers against real Naukri/LinkedIn/Foundit emails
+   (they were tested only on synthetic fixtures).
 3. **Cross-platform duplicate merging** (same company + title + location posted twice).
 4. ~~Auto-detect the platform~~ Done: add by name (board discovery) or paste a careers link.
    Next step: detect more boards for names that currently end as "no public job board found" (for example from a

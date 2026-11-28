@@ -28,7 +28,7 @@ crosses a trust boundary (HTTP input) and needs validation.
 ## Mutable default arguments (a classic trap)
 
 ```python
-skills: list[str] = field(default_factory=list)   # correct
+skills: list[str] = field(default_factory=list)  # correct
 # skills: list[str] = []                           # wrong: shared by every instance
 ```
 

@@ -26,9 +26,10 @@ from backend.app.database import session as db_session  # noqa: E402
 from backend.app.database.base import Base  # noqa: E402
 from backend.app.main import create_app  # noqa: E402
 from backend.app.matching.embeddings import HashingEmbedder, set_embedder  # noqa: E402
+from backend.app.services.email_alerts import MailboxReader  # noqa: E402
 from backend.app.services.notification_service import EmailNotifier  # noqa: E402
 from backend.app.services.search_service import SearchDeps  # noqa: E402
-from tests.helpers import FakeBoards, FakeSMTP  # noqa: E402
+from tests.helpers import FakeBoards, FakeImap, FakeSMTP  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +60,11 @@ def smtp():
 
 
 @pytest.fixture
+def imap():
+    return FakeImap()
+
+
+@pytest.fixture
 def settings(tmp_path, monkeypatch):
     monkeypatch.setenv("RESUME_DIR", str(tmp_path / "resumes"))
     monkeypatch.setenv("MAX_UPLOAD_MB", "1")
@@ -68,7 +74,7 @@ def settings(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def client(boards, smtp, settings, monkeypatch):
+def client(boards, smtp, imap, settings, monkeypatch):
     app = create_app()
     set_embedder(HashingEmbedder())
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
@@ -82,6 +88,7 @@ def client(boards, smtp, settings, monkeypatch):
             ),
             embedder_factory=lambda: HashingEmbedder(),
             notifier=EmailNotifier(get_settings(), smtp_factory=smtp),
+            mailbox=MailboxReader(get_settings(), imap_factory=imap),
         )
 
     app.state.deps_factory = factory

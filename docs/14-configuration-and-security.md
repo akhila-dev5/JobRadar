@@ -15,6 +15,7 @@ from environment variables, then `.env`, then defaults. `get_settings()` is cach
 | AI | `EMBEDDING_BACKEND`, `EMBEDDING_MODEL`, `WEIGHT_*` |
 | Collectors | `HTTP_TIMEOUT_SECONDS`, `HTTP_MAX_RETRIES`, `HTTP_MIN_INTERVAL_SECONDS` |
 | Scheduler | `SCHEDULER_ENABLED`, `SCHEDULER_INTERVAL_HOURS` |
+| Job-alert mailbox | `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_ADDRESS`, `MAIL_APP_PASSWORD`, `MAIL_FOLDER`, `MAIL_ALERT_SENDERS`, `MAIL_LOOKBACK_DAYS`, `MAIL_MAX_MESSAGES` |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` |
 
 Preferences you edit in the dashboard (threshold, weights, titles, locations...) live in the
@@ -44,6 +45,12 @@ preferences are all data.
 
 - Keep `.env` out of screenshots, chats and commits. If a password leaks, rotate it in Supabase
   (Project Settings > Database).
+- Mailbox access uses a Google **app password** that lives only in your local `.env`. It is read-only
+  (folder opened read-only, `BODY.PEEK`), the password is never logged or returned by the API (the
+  status endpoint shows a masked address such as `v***@gmail.com`), and error messages never contain
+  it. If it leaks, revoke it in your Google account.
+- Alert emails are untrusted input: only configured sender domains are read, links must be http(s)
+  on the portal's own domain, and titles are Markdown-escaped before display.
 - Leave the API on `127.0.0.1`. If you expose it on a network, set `API_KEY` and add HTTPS.
 - Before pushing, run `git status` and confirm no `.env`, resume or export file is staged.
 - The Supabase dashboard may flag "RLS enabled, no policies" as an info notice. That is intentional here.

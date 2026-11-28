@@ -31,7 +31,7 @@ Standalone tables: `search_keywords`, `job_preferences` (one row, id = 1), `sear
 | search_keywords | keyword, aliases (JSON list), enabled |
 | job_preferences | titles, locations, work modes, experience, salary, AI threshold + on/off, weights, email settings |
 | resumes / resume_skills | extracted profile per resume version; skills with category and auto/manual source |
-| jobs | normalised postings, content hash, first/last seen, active flag |
+| jobs | normalised postings, content hash, first/last seen, active flag, `origin` (`board`, `email` or `manual`) |
 | job_matches | score, breakdown, matched keywords/skills, missing skills, excerpts, explanation |
 | saved_jobs | bookmarks |
 | application_tracking | status, notes, applied date |
@@ -77,6 +77,8 @@ and on the SQLite used in tests; at single-user scale this is fine.
 
 - `0001` initial schema (with Row Level Security).
 - `0002` companies can be added by name only (`platform` and `board_token` become nullable, `discovery_status` is added; existing rows become `manual`) and `search_history` gets live-progress columns. It uses `batch_alter_table`, so it works on PostgreSQL and SQLite.
+
+- `0003` adds `jobs.origin` (NOT NULL, default `board`): where a job came from (job board, alert email, or pasted by hand). Reversible; tested up and down on SQLite.
 
 Think of migrations as Git for your schema. `alembic upgrade head` applies pending ones;
 `alembic revision --autogenerate -m "add x"` drafts a new one after you change a model (always

@@ -88,7 +88,9 @@ class JobRepository:
             .where(Job.source == source, Job.external_id == external_id)
         )
 
-    def upsert(self, nj: NormalizedJob, company_id: int | None, seen_at: datetime) -> tuple[Job, bool, bool]:
+    def upsert(
+        self, nj: NormalizedJob, company_id: int | None, seen_at: datetime, origin: str = "board"
+    ) -> tuple[Job, bool, bool]:
         """Insert or refresh a job. Returns (job, is_new, content_changed)."""
         from backend.app.matching.scoring import parse_experience_requirement
 
@@ -98,6 +100,7 @@ class JobRepository:
         if job is None:
             job = Job(
                 source=nj.source,
+                origin=origin,
                 external_id=nj.external_id,
                 company_id=company_id,
                 company_name=nj.company_name,

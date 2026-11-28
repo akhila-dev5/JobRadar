@@ -30,9 +30,10 @@ flowchart LR
 |---|---|
 | Dashboard | **Search activity** panel at the top (green "Search #N is running" with progress bar, current company and live counts, refreshed every 2 s via `st.fragment`; becomes a result summary with notes when done; warns if a run looks stuck for over 30 minutes); jobs stored, qualified, above threshold, new (7 days), companies monitored, last successful search; search-all and search-selected buttons; company status table; expandable Search history (last 10 runs) |
 | Job Results | filters (company, title, keyword, location, minimum score, source, date, sort), paged job cards (25 per page) with score, matched keywords/skills, missing skills, published date, source, direct apply link; detail view with highlighted description and explanation; save button |
+| Job Results (extra) | **➕ Add a job** expander (paste link, title, company, location, description); job cards show where a job came from (alert email: "limited info", added by you) and escape titles so pasted text cannot create links or formatting |
 | Saved Jobs | bookmarked jobs, including those below the AI threshold |
 | Application Tracker | status (discovered, interested, applied, interviewing, rejected, offer received), notes, applied date |
-| Settings | tabs: Companies (**type names, one per line**; each card shows its job-board status badge and careers link, with *Find job board again*, edit / paste a careers link, enable/disable, test, delete, CSV/JSON import/export), Keywords (with aliases and a Test match tool), Preferences (titles, locations, work mode, experience, salary, AI threshold on/off, email), Resume (upload, activate, edit skills, delete) |
+| Settings | tabs: Companies (**type names, one per line**; each card shows its job-board status badge and careers link, with *Find job board again*, edit / paste a careers link, enable/disable, test, delete, CSV/JSON import/export), Keywords (with aliases and a Test match tool), Preferences (titles, locations, work mode, experience, salary, AI threshold on/off, email), Resume (upload, activate, edit skills, delete), **Job alerts (Gmail)** (setup steps, status, *Test mailbox connection*) |
 
 ## The AI threshold in the UI
 

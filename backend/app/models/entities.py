@@ -140,6 +140,8 @@ class Job(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     source: Mapped[str] = mapped_column(String(30))
+    # Where the job came from: "board" (career-board API), "email" (job-alert email), "manual" (pasted).
+    origin: Mapped[str] = mapped_column(String(10), default="board", server_default="board")
     external_id: Mapped[str] = mapped_column(String(200))
     company_id: Mapped[int | None] = mapped_column(
         ForeignKey("companies.id", ondelete="SET NULL"), index=True
